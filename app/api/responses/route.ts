@@ -1,5 +1,10 @@
 import { NextRequest, NextResponse } from "next/server";
-import { insertSurveyResponse, listSurveyResponses } from "@/lib/db";
+import {
+  deleteAllSurveyResponses,
+  deleteSurveyResponseById,
+  insertSurveyResponse,
+  listSurveyResponses,
+} from "@/lib/db";
 import {
   CLASS_OPTIONS,
   RATING_OPTIONS,
@@ -203,6 +208,82 @@ export async function GET(request: NextRequest) {
     console.error("Failed to fetch survey responses:", error);
     return NextResponse.json(
       { error: "Terjadi kesalahan saat mengambil data survei." },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE(request: NextRequest) {
+  const provided = extractPasscode(request);
+  const expected = getExpectedPasscode();
+
+  if (!provided || provided !== expected) {
+    return NextResponse.json(
+      { error: "Passcode admin tidak valid." },
+      { status: 401 }
+    );
+  }
+
+  try {
+    const queryId = request.nextUrl.searchParams.get("id");
+    const queryAll = request.nextUrl.searchParams.get("all");
+
+    let bodyData: { id?: unknown; all?: unknown } = {};
+    try {
+      const text = await request.text();
+      if (text) {
+        bodyData = JSON.parse(text) as { id?: unknown; all?: unknown };
+      }
+    } catch {
+      // Ignore empty/non-JSON body when query params are used
+    }
+
+    const deleteAll = queryAll === "true" || bodyData.all === true;
+    if (deleteAll) {
+      const deletedCount = await deleteAllSurveyResponses();
+      return NextResponse.json(
+        {
+          message: "Seluruh data survei berhasil dihapus.",
+          deletedCount,
+        },
+        { status: 200 }
+      );
+    }
+
+    const rawId = queryId ?? bodyData.id;
+    const numericId =
+      typeof rawId === "number"
+        ? rawId
+        : typeof rawId === "string" && rawId.trim() !== ""
+          ? Number(rawId)
+          : NaN;
+
+    if (!Number.isInteger(numericId) || numericId <= 0) {
+      return NextResponse.json(
+        { error: "Parameter id yang valid atau all=true wajib disertakan." },
+        { status: 400 }
+      );
+    }
+
+    const deleted = await deleteSurveyResponseById(numericId);
+    if (!deleted) {
+      return NextResponse.json(
+        { error: "Data survei tidak ditemukan." },
+        { status: 404 }
+      );
+    }
+
+    return NextResponse.json(
+      {
+        message: "Data survei berhasil dihapus.",
+        deletedId: numericId,
+      },
+      { status: 200 }
+    );
+  } catch (error) {
+    console.error("Failed to delete survey response:", error);
+    return NextResponse.json(
+      { error: "Terjadi kesalahan saat menghapus data survei." },
       { status: 500 }
     );
   }

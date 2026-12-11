@@ -3,12 +3,16 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import {
+  AlertTriangle,
+  CheckCircle2,
   Download,
   Lock,
   LogOut,
   MessageSquareText,
   RefreshCw,
+  Trash2,
   Users,
+  X,
 } from "lucide-react";
 import { QizaLogo } from "./QizaLogo";
 import {
@@ -21,6 +25,10 @@ import {
   type RatingOption,
   type SurveyResponseRecord,
 } from "@/lib/survey-config";
+
+type ConfirmDeleteTarget =
+  | { mode: "one"; item: SurveyResponseRecord }
+  | { mode: "all"; count: number };
 
 const SESSION_KEY = "qiza_admin_passcode";
 
@@ -51,6 +59,11 @@ export function AdminDashboard() {
 
   const [responses, setResponses] = useState<SurveyResponseRecord[]>([]);
   const [classFilter, setClassFilter] = useState<"all" | ClassOption>("all");
+  const [confirmTarget, setConfirmTarget] =
+    useState<ConfirmDeleteTarget | null>(null);
+  const [deletingId, setDeletingId] = useState<number | "all" | null>(null);
+  const [actionError, setActionError] = useState<string | null>(null);
+  const [actionSuccess, setActionSuccess] = useState<string | null>(null);
 
   const fetchResponses = useCallback(async (passcode: string) => {
     setIsLoading(true);
@@ -111,6 +124,63 @@ export function AdminDashboard() {
     setActivePasscode(null);
     setPasscodeInput("");
     setResponses([]);
+  }
+
+  async function handleConfirmDelete() {
+    if (!activePasscode || !confirmTarget) return;
+
+    setActionError(null);
+    setActionSuccess(null);
+
+    if (confirmTarget.mode === "one") {
+      const { item } = confirmTarget;
+      setDeletingId(item.id);
+      try {
+        const res = await fetch(`/api/responses?id=${item.id}`, {
+          method: "DELETE",
+          headers: {
+            "x-admin-passcode": activePasscode,
+          },
+        });
+        if (!res.ok) {
+          const data = (await res.json()) as { error?: string };
+          setActionError(data.error || "Gagal menghapus data survei.");
+          return;
+        }
+        setConfirmTarget(null);
+        setActionSuccess(
+          `Data survei atas nama "${item.nama_ananda}" berhasil dihapus.`
+        );
+        await fetchResponses(activePasscode);
+      } catch {
+        setActionError("Terjadi gangguan koneksi saat menghapus data.");
+      } finally {
+        setDeletingId(null);
+      }
+      return;
+    }
+
+    setDeletingId("all");
+    try {
+      const res = await fetch("/api/responses?all=true", {
+        method: "DELETE",
+        headers: {
+          "x-admin-passcode": activePasscode,
+        },
+      });
+      if (!res.ok) {
+        const data = (await res.json()) as { error?: string };
+        setActionError(data.error || "Gagal menghapus seluruh data survei.");
+        return;
+      }
+      setConfirmTarget(null);
+      setActionSuccess("Seluruh data survei berhasil dihapus.");
+      await fetchResponses(activePasscode);
+    } catch {
+      setActionError("Terjadi gangguan koneksi saat menghapus data.");
+    } finally {
+      setDeletingId(null);
+    }
   }
 
   const classCounts = useMemo(() => {
@@ -487,17 +557,59 @@ export function AdminDashboard() {
 
         {/* Daftar Kritik, Saran, dan Masukan */}
         <section className="bg-white rounded-2xl border border-stone-200/80 p-5 shadow-sm space-y-4">
-          <div className="border-b border-stone-100 pb-3 flex items-center gap-2">
-            <MessageSquareText className="w-5 h-5 text-[#F18F52]" />
-            <div>
-              <h2 className="text-lg font-bold text-[#3B5E3E]">
-                Kritik, Saran, dan Masukan (Nomor 12–14)
-              </h2>
-              <p className="text-sm text-stone-600">
-                Daftar masukan tertulis dari Abba dan Umma.
-              </p>
+          <div className="border-b border-stone-100 pb-3 flex flex-wrap items-center justify-between gap-3">
+            <div className="flex items-center gap-2">
+              <MessageSquareText className="w-5 h-5 text-[#F18F52]" />
+              <div>
+                <h2 className="text-lg font-bold text-[#3B5E3E]">
+                  Kritik, Saran, dan Masukan (Nomor 12–14)
+                </h2>
+                <p className="text-sm text-stone-600">
+                  Daftar masukan tertulis dari Abba dan Umma.
+                </p>
+              </div>
             </div>
+
+            {responses.length > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  setActionError(null);
+                  setConfirmTarget({ mode: "all", count: responses.length });
+                }}
+                disabled={deletingId !== null}
+                className="inline-flex items-center gap-1.5 px-3 py-2 text-sm font-semibold rounded-lg border border-[#9C2B18]/40 text-[#9C2B18] bg-[#9C2B18]/5 hover:bg-[#9C2B18] hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
+              >
+                <Trash2 className="w-4 h-4" />
+                <span>
+                  {deletingId === "all" ? "Menghapus..." : "Hapus Semua Data"}
+                </span>
+              </button>
+            )}
           </div>
+
+          {actionSuccess && (
+            <div className="flex items-center justify-between gap-2 text-sm font-medium text-[#264028] bg-[#3B5E3E]/10 border border-[#3B5E3E]/30 rounded-lg px-3.5 py-2.5">
+              <span className="flex items-center gap-2">
+                <CheckCircle2 className="w-4 h-4 shrink-0 text-[#3B5E3E]" />
+                <span>{actionSuccess}</span>
+              </span>
+              <button
+                type="button"
+                onClick={() => setActionSuccess(null)}
+                className="text-[#3B5E3E] hover:opacity-70 cursor-pointer"
+                aria-label="Tutup pesan"
+              >
+                <X className="w-4 h-4" />
+              </button>
+            </div>
+          )}
+
+          {actionError && (
+            <p className="text-sm font-medium text-[#9C2B18] bg-[#9C2B18]/10 border border-[#9C2B18]/30 rounded-lg px-3.5 py-2.5">
+              {actionError}
+            </p>
+          )}
 
           {filteredResponses.length === 0 ? (
             <p className="text-[15px] text-stone-500 py-6 text-center">
@@ -523,9 +635,25 @@ export function AdminDashboard() {
                           {item.kelas_ananda}
                         </span>
                       </div>
-                      <span className="text-xs text-stone-500">
-                        {formatDateTime(item.created_at)}
-                      </span>
+                      <div className="flex items-center gap-2.5">
+                        <span className="text-xs text-stone-500">
+                          {formatDateTime(item.created_at)}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => {
+                            setActionError(null);
+                            setConfirmTarget({ mode: "one", item });
+                          }}
+                          disabled={deletingId !== null}
+                          className="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-semibold rounded-lg border border-[#9C2B18]/40 text-[#9C2B18] bg-white hover:bg-[#9C2B18] hover:text-white disabled:opacity-50 transition-colors cursor-pointer"
+                        >
+                          <Trash2 className="w-3.5 h-3.5" />
+                          <span>
+                            {deletingId === item.id ? "Menghapus..." : "Hapus"}
+                          </span>
+                        </button>
+                      </div>
                     </div>
 
                     {!hasAnyFeedback ? (
@@ -573,6 +701,89 @@ export function AdminDashboard() {
           )}
         </section>
       </main>
+
+      {/* Modal Konfirmasi Hapus */}
+      {confirmTarget && (
+        <div
+          className="fixed inset-0 z-50 bg-black/45 backdrop-blur-[2px] flex items-center justify-center p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="confirm-delete-title"
+          onClick={() => {
+            if (deletingId === null) setConfirmTarget(null);
+          }}
+        >
+          <div
+            className="bg-white rounded-2xl border border-stone-200 shadow-xl max-w-md w-full p-6 space-y-5"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <div className="flex items-start gap-3.5">
+              <div className="w-10 h-10 rounded-full bg-[#9C2B18]/10 text-[#9C2B18] flex items-center justify-center shrink-0">
+                <AlertTriangle className="w-5 h-5" />
+              </div>
+              <div className="space-y-1.5">
+                <h3
+                  id="confirm-delete-title"
+                  className="text-lg font-bold text-[#1F2922]"
+                >
+                  {confirmTarget.mode === "all"
+                    ? "Hapus Seluruh Data Survei?"
+                    : "Hapus Data Survei?"}
+                </h3>
+                <p className="text-[15px] text-stone-600 leading-relaxed">
+                  {confirmTarget.mode === "all" ? (
+                    <>
+                      Anda akan menghapus{" "}
+                      <span className="font-semibold text-[#9C2B18]">
+                        {confirmTarget.count} data responden
+                      </span>{" "}
+                      secara permanen. Tindakan ini tidak dapat dibatalkan.
+                    </>
+                  ) : (
+                    <>
+                      Anda yakin ingin menghapus data survei atas nama{" "}
+                      <span className="font-semibold text-[#1F2922]">
+                        {confirmTarget.item.nama_ananda}
+                      </span>{" "}
+                      ({confirmTarget.item.kelas_ananda})? Tindakan ini tidak
+                      dapat dibatalkan.
+                    </>
+                  )}
+                </p>
+              </div>
+            </div>
+
+            {actionError && (
+              <p className="text-sm font-medium text-[#9C2B18] bg-[#9C2B18]/10 border border-[#9C2B18]/30 rounded-lg px-3 py-2">
+                {actionError}
+              </p>
+            )}
+
+            <div className="flex items-center justify-end gap-2.5 pt-1">
+              <button
+                type="button"
+                onClick={() => setConfirmTarget(null)}
+                disabled={deletingId !== null}
+                className="px-4 py-2.5 text-sm font-semibold rounded-xl border border-stone-300 bg-white text-stone-700 hover:bg-stone-50 disabled:opacity-50 cursor-pointer"
+              >
+                Batal
+              </button>
+              <button
+                type="button"
+                onClick={() => void handleConfirmDelete()}
+                disabled={deletingId !== null}
+                className="px-4 py-2.5 text-sm font-semibold rounded-xl bg-[#9C2B18] hover:bg-[#7d2213] text-white disabled:opacity-60 cursor-pointer"
+              >
+                {deletingId !== null
+                  ? "Menghapus..."
+                  : confirmTarget.mode === "all"
+                    ? "Ya, Hapus Semua"
+                    : "Ya, Hapus"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

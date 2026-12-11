@@ -127,3 +127,24 @@ export async function listSurveyResponses(
         : String(row.created_at),
   }));
 }
+
+export async function deleteSurveyResponseById(id: number): Promise<boolean> {
+  await ensureTable();
+  const sql = getSql();
+  const rows = await sql`
+    DELETE FROM survey_responses
+    WHERE id = ${id}
+    RETURNING id
+  `;
+  return rows.length > 0;
+}
+
+export async function deleteAllSurveyResponses(): Promise<number> {
+  await ensureTable();
+  const sql = getSql();
+  const rows = await sql`
+    DELETE FROM survey_responses
+    RETURNING id
+  `;
+  return rows.length;
+}
