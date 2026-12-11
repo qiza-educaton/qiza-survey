@@ -11,7 +11,12 @@ const plusJakarta = Plus_Jakarta_Sans({
 export const metadata: Metadata = {
   title: "Survei Kepuasan Orang Tua Murid — Qiza Education",
   description:
-    "Survei Kepuasan Orang Tua Murid Qiza Education — Cerdas, Ceria & Berakhlak.",
+    "Survei kepuasan orang tua murid Qiza Education (Arafah (PG), Minna (TK-A), Ka'bah (TK-B)) — Cerdas, Ceria & Berakhlak.",
+  icons: {
+    icon: "/qiza-logo.png",
+    shortcut: "/qiza-logo.png",
+    apple: "/qiza-logo.png",
+  },
 };
 
 export const viewport: Viewport = {
