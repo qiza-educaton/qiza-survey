@@ -162,7 +162,7 @@ export function SurveyForm() {
             <div className="h-2 bg-[#F18F52]" />
             <div className="p-6 sm:p-8 text-center space-y-5">
               <div className="flex justify-center">
-                <QizaLogo className="h-20" />
+                <QizaLogo className="max-h-14 h-14" />
               </div>
 
               <div className="inline-flex items-center justify-center w-12 h-12 rounded-full bg-[#3B5E3E]/10 text-[#3B5E3E]">
@@ -206,7 +206,7 @@ export function SurveyForm() {
           <div className="h-2 bg-gradient-to-r from-[#F18F52] via-[#F0B536] to-[#F18F52]" />
           <div className="p-5 text-center space-y-3">
             <div className="flex justify-center">
-              <QizaLogo className="h-20" />
+              <QizaLogo className="max-h-14 h-14" />
             </div>
             <div className="space-y-1">
               <p className="text-xs font-bold tracking-[0.18em] uppercase text-[#3B5E3E]">

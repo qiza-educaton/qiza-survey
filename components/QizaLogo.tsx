@@ -6,7 +6,7 @@ interface QizaLogoProps {
   className?: string;
 }
 
-export function QizaLogo({ className = "h-16" }: QizaLogoProps) {
+export function QizaLogo({ className = "max-h-14" }: QizaLogoProps) {
   const [hasError, setHasError] = useState(false);
 
   if (hasError) {
